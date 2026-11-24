@@ -15,8 +15,8 @@
 ;; Compatibility: GNU Emacs 30.1
 ;; Package-Requires: ((gptel "20260316.552"))
 ;;
-;; Features that might be required by this library:
-;;
+;; Features that might be required by this library: cl-lib
+;; 
 ;; 
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -137,7 +137,7 @@
 ;;; History:
 
 ;;; Require
-
+(require 'cl-lib)
 
 ;;; Code:
 
@@ -481,6 +481,7 @@ response highlighting is refreshed."
   				  (window-resize win (- needed curlines))
   				(window-resize win (- maxlines curlines)))))))))))))
 
+;; FIXME; make sure overlays are removed.
 ;;;###autoload
 (defun gptel-remove-text-properties (begin end)
   "Remove 'gptel text property from selected region in buffer.
@@ -488,11 +489,115 @@ When called non-interactively BEGIN & END specify the buffer region to act on."
   (interactive "r")
   (remove-text-properties begin end '(gptel nil front-sticky nil)))
 
+(defun gptel--dired-marked-files ()
+  "Return the marked files in the current Dired buffer, or nil if none."
+  (when (derived-mode-p 'dired-mode)
+    (save-excursion
+      (goto-char (point-min))
+      (when (dired-next-marked-file 1 t)
+        (dired-get-marked-files)))))
+
+(defvar-local gptel-model-selection-regexp nil
+  "Regexp limiting the models offered by `gptel-org-set-model'.
+It is matched against the model name.  Nil means all models.")
+
+(defvar-local gptel-preset-selection-regexp nil
+  "Regexp limiting the presets offered by `gptel-org-set-preset'.
+It is matched against the preset name.  Nil means all presets.")
+
+(dolist (var '(gptel-model-selection-regexp gptel-preset-selection-regexp))
+  (put var 'safe-local-variable (lambda (v) (or (null v) (stringp v)))))
+
+(defun gptel--read-backend-and-model ()
+  "Prompt for a gptel model.  Return a list (BACKEND-NAME MODEL-NAME).
+Only models whose name matches `gptel-model-selection-regexp' are offered."
+  (let* ((regexp (or gptel-model-selection-regexp ".*"))
+         (choices
+          (cl-loop for (name . backend) in gptel--known-backends
+                   nconc (cl-loop for model in (gptel-backend-models backend)
+                                  for model-name = (format "%s" model)
+                                  when (string-match-p regexp model-name)
+                                  collect (list (format "%s:%s" name model-name)
+                                                name model-name)))))
+    (unless choices
+      (user-error "No models match %S" regexp))
+    (let ((choice (completing-read "Model: " choices nil t)))
+      (or (cdr (assoc choice choices))
+          (user-error "No model selected")))))
+
+;;;###autoload
+(defun gptel-org-set-model (backend model)
+  "Set GPTEL_BACKEND and GPTEL_MODEL on the current Org entry."
+  (interactive (gptel--read-backend-and-model))
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Not in an Org buffer"))
+  (org-entry-put nil "GPTEL_BACKEND" backend)
+  (org-entry-put nil "GPTEL_MODEL" model))
+
+;;;###autoload
+(defun gptel-org-set-preset (preset)
+  "Set GPTEL_PRESET on the current Org entry.
+Only presets whose name matches `gptel-preset-selection-regexp' are offered."
+  (interactive
+   (let* ((regexp (or gptel-preset-selection-regexp ".*"))
+          (presets (cl-loop for (name . _) in gptel--known-presets
+                            for pname = (format "%s" name)
+                            when (string-match-p regexp pname)
+                            collect pname)))
+     (unless presets
+       (user-error "No presets match %S" regexp))
+     (list (completing-read "Preset: " presets nil t))))
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Not in an Org buffer"))
+  (when (string-empty-p preset)
+    (user-error "No preset selected"))
+  (org-entry-put nil "GPTEL_PRESET" preset))
+
+(defun gptel-org-set-preset (preset)
+  "Set GPTEL_PRESET on the current Org entry."
+  (interactive
+   (list (completing-read "Preset: " gptel--known-presets nil t)))
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Not in an Org buffer"))
+  (when (string-empty-p preset)
+    (user-error "No preset selected"))
+  (org-entry-put nil "GPTEL_PRESET" preset))
+
+(defun gptel-org-convert-oxproxion nil
+  "Convert a markdown file exported from oxproxion Android app to `org-mode' format compatible with `gptel'."
+  (interactive)
+  (when (or (string-match "chat-[0-9]*.md" (file-name-nondirectory (buffer-file-name)))
+	    (y-or-n-p "This doesn't look like an oxproxion chat file. Continue anyway?"))
+    (let ((prompt (alist-get 'org-mode gptel-prompt-prefix-alist))
+	  (response (alist-get 'org-mode gptel-response-prefix-alist)))
+      (save-excursion
+	(goto-char (point-min))
+	(insert ":PROPERTIES:\n:GPTEL_PRESET: orgcompat\n:GPTEL_MODEL: "
+		(symbol-name gptel-model) "\n:GPTEL_BACKEND: OpenRouter\n:END:\n")
+	(while (search-forward "**👤 User:**" nil t)
+	  (replace-match prompt t t))
+	(goto-char (point-min))
+	(while (search-forward "**🤖 Assistant:**" nil t)
+	  (replace-match response t t))
+	(goto-char (point-min))
+	(while (re-search-forward "^ *:PROPERTIES:.*\n *:CUSTOM_ID:.*\n *:END:.*\n" nil t)
+	  (replace-match "" t t))
+	(goto-char (point-max))
+	(when (re-search-backward "<!-- Local Variables: -->" (- (point-max) 3000) t)
+	  (while (re-search-forward "<!-- .*:.* -->\n" nil t)
+	    (replace-match "" t t)))
+	(goto-char (point-max))
+	(insert prompt "\n* file-local variables\n# Local Variables:\n# eval: (gptel-mode 1)\n# gptel-model-selection-regexp: \".*\"\n# gptel-preset-selection-regexp: \".*\"\n# gptel-org-branching-context: nil\n# End:\n")))
+    (let ((orgfile (concat (file-name-sans-extension (buffer-file-name)) ".org")))
+      (unless (eq major-mode 'org-mode) (org-mode))
+      (unless gptel-mode (gptel-mode 1))
+      (gptel-recalculate-bounds)
+      (when (y-or-n-p (format "Save as %s?" orgfile))
+	(write-file orgfile t)))))
+
 (provide 'gptel-jb-extras)
 
 ;; (org-readme-sync)
 ;; (magit-push)
 
 ;;; gptel-jb-extras.el ends here
-
-
