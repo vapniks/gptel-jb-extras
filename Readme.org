@@ -41,7 +41,9 @@ To install:
     Query Kagi FastGPT with QUERY and display the response in *FastGPT* buffer.\\
     Keybinding: =C-M-S-s-f=
 
-* Customizable Options* Commands & keybindings
+* Customizable Options
+
+* Commands & keybindings
 
  Below is a complete list of commands:
 
@@ -84,7 +86,15 @@ To install:
    - *gptel-remove-text-properties* :
     Remove 'gptel text property from selected region in buffer.\\
     Keybinding: =M-x gptel-remove-text-properties=
-
+   - *gptel-org-convert-oxproxion* :
+    Convert a markdown file exported from oxproxion Android app to `org-mode' format compatible with `gptel'.
+    Keybinding: =M-x gptel-org-convert-oxproxion=
+   - *gptel-org-set-preset* :
+    Set GPTEL_PRESET on the current Org entry.
+    Keybinding: =M-x gptel-org-set-preset=
+   - *gptel-org-set-model* :
+    Set GPTEL_BACKEND and GPTEL_MODEL on the current Org entry.
+    Keybinding: =M-x gptel-org-set-model=
 * Customizable Options
 
  Below is a list of customizable options:
