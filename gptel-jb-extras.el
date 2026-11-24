@@ -553,16 +553,6 @@ Only presets whose name matches `gptel-preset-selection-regexp' are offered."
     (user-error "No preset selected"))
   (org-entry-put nil "GPTEL_PRESET" preset))
 
-(defun gptel-org-set-preset (preset)
-  "Set GPTEL_PRESET on the current Org entry."
-  (interactive
-   (list (completing-read "Preset: " gptel--known-presets nil t)))
-  (unless (derived-mode-p 'org-mode)
-    (user-error "Not in an Org buffer"))
-  (when (string-empty-p preset)
-    (user-error "No preset selected"))
-  (org-entry-put nil "GPTEL_PRESET" preset))
-
 (defun gptel-org-convert-oxproxion nil
   "Convert a markdown file exported from oxproxion Android app to `org-mode' format compatible with `gptel'."
   (interactive)
