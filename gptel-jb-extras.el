@@ -138,6 +138,7 @@
 
 ;;; Require
 (require 'cl-lib)
+(require 'yasnippet nil t)
 
 ;;; Code:
 
@@ -192,7 +193,8 @@ otherwise display the *gptel-log* buffer."
 (defcustom gptel-label-format "Q%d) "
   "Format string for labels used by `gptel-add-prompt-labels'.
 The labels are created by (format gptel-label-format counter), where counter counts
-the user prompts from the start of the buffer, so it should contain a single %d.")
+the user prompts from the start of the buffer, so it should contain a single %d."
+  :type 'string)
 ;;;###autoload
 (defun gptel-add-prompt-labels (&optional query start)
   "Insert labels at the start of lines following each prompt.
@@ -553,6 +555,7 @@ Only presets whose name matches `gptel-preset-selection-regexp' are offered."
     (user-error "No preset selected"))
   (org-entry-put nil "GPTEL_PRESET" preset))
 
+;;;###autoload
 (defun gptel-org-convert-oxproxion nil
   "Convert a markdown file exported from oxproxion Android app to `org-mode' format compatible with `gptel'."
   (interactive)
@@ -584,6 +587,12 @@ Only presets whose name matches `gptel-preset-selection-regexp' are offered."
       (gptel-recalculate-bounds)
       (when (y-or-n-p (format "Save as %s?" orgfile))
 	(write-file orgfile t)))))
+
+(if (featurep 'yas-ido)
+    (defcustom gptel-prompt-snippets-dir (file-name-concat (yas-ido-root-directory) "org-mode" "gptel")
+      "Directory in which yasnippets for `gptel-mode' are stored."
+      :type 'directory)
+  (yas-ido-make-snippet-command 'gptel-expand-or-edit-snippet gptel-prompt-snippets-dir))
 
 (provide 'gptel-jb-extras)
 
