@@ -45,6 +45,8 @@ To install:
    - *gptel-org-block-ediff* :
     Copy the source code or example block at point to a new buffer and ediff it.
     Keybinding: =C-c C-v y=
+   - *gptel-org-copy-subtree-as-src-block* :
+    Copy the subtree at point to the kill ring as an Org source block.
 * Customizable Options
    - *gptel-label-format* :
     Format string for labels used by =gptel-add-prompt-labels=
