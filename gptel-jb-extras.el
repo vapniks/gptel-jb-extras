@@ -657,6 +657,22 @@ no such argument, prompt for a buffer or file instead."
       (goto-char (point-min)))
     (ediff-buffers copy other-buf)))
 
+;;;###autoload
+(defun gptel-org-copy-subtree-as-src-block ()
+  "Copy the subtree at point to the kill ring as an Org source block.
+The subtree is wrapped in \"#+BEGIN_SRC org\" and \"#+END_SRC\" lines,
+and its headings and keyword lines are comma-escaped."
+  (interactive)
+  (let ((text (save-excursion
+                (org-back-to-heading t)
+                (buffer-substring-no-properties
+                 (point)
+                 (progn (org-end-of-subtree t t) (point))))))
+    (kill-new (concat "#+BEGIN_SRC org\n"
+                      (org-escape-code-in-string (org-trim text))
+                      "\n#+END_SRC\n"))
+    (message "Copied subtree as an Org source block")))
+
 (with-eval-after-load 'org
   (define-key org-mode-map (kbd "C-c C-v y") #'gptel-org-block-ediff))
 
