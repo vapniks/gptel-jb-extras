@@ -40,9 +40,16 @@ To install:
    - *fastgpt-query* :
     Query Kagi FastGPT with QUERY and display the response in *FastGPT* buffer.\\
     Keybinding: =C-M-S-s-f=
-
+   - *gptel-expand-or-edit-snippet* :
+    Select a snippet in the =gptel-prompt-snippets-dir= using ido, and expand it at point.
+   - *gptel-org-block-ediff* :
+    Copy the source code or example block at point to a new buffer and ediff it.
+    Keybinding: =C-c C-v y=
 * Customizable Options
-
+   - *gptel-label-format* :
+    Format string for labels used by =gptel-add-prompt-labels=
+   - *gptel-prompt-snippets-dir* :
+    Directory in which yasnippets for =gptel-mode= are stored.
 * Commands & keybindings
 
  Below is a complete list of commands:
