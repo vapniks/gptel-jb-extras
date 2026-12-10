@@ -677,7 +677,94 @@ and its headings and keyword lines are comma-escaped."
                       "\n#+END_SRC\n"))
     (message "Copied subtree as an Org source block")))
 
+(defcustom gptel-org-saved-subtrees-dir "/tmp"
+  "Directory in which `gptel-org-save-subtree-to-file' prompts for a file."
+  :type 'directory
+  :group 'org)
 
+(defun gptel-org-subtree-file-name (title)
+  "Return an Org file name made from the heading text TITLE.
+Each run of characters other than letters, digits and hyphens is
+replaced by a single underscore."
+  (let ((base (replace-regexp-in-string
+               "\\`_+\\|_+\\'" ""
+               (replace-regexp-in-string "[^[:alnum:]-]+" "_"
+                                         (substring-no-properties title)))))
+    (concat (if (string= base "") "subtree" base) ".org")))
+
+(defun gptel-org-read-subtree ()
+  "Prompt for an Org buffer, then for a heading in that buffer.
+Return a marker at the start of the chosen heading."
+  (let (names)
+    (dolist (buf (buffer-list))
+      (when (and (not (string-prefix-p " " (buffer-name buf)))
+                 (with-current-buffer buf (derived-mode-p 'org-mode)))
+        (push (buffer-name buf) names)))
+    (unless names
+      (user-error "No Org buffers found"))
+    (setq names (nreverse names))
+    (let* ((default (if (member (buffer-name) names)
+                        (buffer-name)
+                      (car names)))
+           (buf (get-buffer
+                 (completing-read (format "Org buffer (default %s): " default)
+                                  names nil t nil nil default)))
+           candidates)
+      (unless buf
+        (user-error "No buffer selected"))
+      (with-current-buffer buf
+        (org-with-wide-buffer
+         (goto-char (point-min))
+         (while (re-search-forward org-outline-regexp-bol nil t)
+           (push (cons
+		  (let ((l 0))
+		    (mapconcat (lambda (p)
+				 (incf l)
+				 (concat (make-string l ?*) " " p))
+			       (org-get-outline-path t) "→"))
+                  (line-beginning-position))
+                 candidates))))
+      (unless candidates
+        (user-error "No headings found in buffer %s" (buffer-name buf)))
+      (setq candidates (nreverse candidates))
+      (let ((choice (assoc (completing-read
+                            (format "Subtree in %s: " (buffer-name buf))
+                            candidates nil t)
+                           candidates)))
+        (unless choice
+          (user-error "No subtree selected"))
+        (set-marker (make-marker) (cdr choice) buf)))))
+
+(defun gptel-org-save-subtree-to-file (file &optional pom)
+  "Write an Org subtree to FILE.
+The subtree is the one at POM, a marker or buffer position, or
+the one at point if POM is nil.
+
+Interactively, use the subtree at point.  With a prefix argument,
+prompt for a subtree in one of the live Org buffers instead.
+Then prompt for FILE in `gptel-org-saved-subtrees-dir', with a file
+name made from the subtree's title as the initial input."
+  (interactive (progn
+		 (unless (or current-prefix-arg (derived-mode-p 'org-mode))
+		   (user-error "Not in an Org buffer"))
+		 (let* ((pom (and current-prefix-arg (gptel-org-read-subtree)))
+			(title (org-with-point-at pom
+				 (org-link-display-format (org-get-heading t t t t)))))
+		   (list (expand-file-name
+			  (read-file-name "Save subtree to file: "
+					  (file-name-as-directory
+					   (expand-file-name gptel-org-saved-subtrees-dir))
+					  nil nil
+					  (gptel-org-subtree-file-name title)))
+			 pom))))
+  (let ((dir (file-name-directory (expand-file-name file))))
+    (unless (file-directory-p dir)
+      (make-directory dir t)))
+  (org-with-point-at pom
+    (org-back-to-heading t)
+    (write-region (point)
+                  (progn (org-end-of-subtree t t) (point))
+                  file nil nil nil t)))
 
 (provide 'gptel-jb-extras)
 
