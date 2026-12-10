@@ -594,6 +594,72 @@ Only presets whose name matches `gptel-preset-selection-regexp' are offered."
       :type 'directory)
   (yas-ido-make-snippet-command 'gptel-expand-or-edit-snippet gptel-prompt-snippets-dir))
 
+(defun gptel-org-block-at-point ()
+  "Return the source or example block at point, or signal an error."
+  (let ((el (org-element-at-point)))
+    (unless (memq (org-element-type el) '(src-block example-block))
+      (user-error "Point is not in a source or example block"))
+    el))
+
+(defun gptel-org-block-diff-target (el)
+  "Return the value of the :diff argument on the header line of block EL.
+Return nil if there is no such argument or it has no value."
+  (let* ((header (org-element-property
+                  (if (eq (org-element-type el) 'src-block)
+                      :parameters
+                    :switches)
+                  el))
+         (val (cdr (assq :diff (org-babel-parse-header-arguments header t)))))
+    (and val (format "%s" val))))
+
+(defun gptel-org-block-read-target ()
+  "Prompt for a buffer or file to compare a block with."
+  (if (eq ?b (read-char-choice "Compare with (b)uffer or (f)ile? "
+                               '(?b ?f)))
+      (get-buffer (read-buffer "Compare with buffer: "
+                               (other-buffer (current-buffer) t) t))
+    (expand-file-name
+     (read-file-name "Compare with file: " nil nil t))))
+
+;;;###autoload
+(defun gptel-org-block-ediff (other)
+  "Copy the source or example block at point to a new buffer and ediff it.
+OTHER is what to compare the copy with: a buffer, the name of a
+live buffer, or a file name.  A string that names a live buffer
+is taken as that buffer; any other string is taken as a file name.
+
+Interactively, take OTHER from a \":diff FILEORBUF\" argument on the
+block's header line.  With a prefix argument, or if the block has
+no such argument, prompt for a buffer or file instead."
+  (interactive
+   (let ((el (gptel-org-block-at-point)))
+     (list (or (and (not current-prefix-arg)
+                    (gptel-org-block-diff-target el))
+               (gptel-org-block-read-target)))))
+  (let* ((el (gptel-org-block-at-point))
+         (type (org-element-type el))
+         (other-buf
+          (cond ((buffer-live-p other) other)
+                ((not (stringp other))
+                 (error "OTHER must be a live buffer, a buffer name or a file name"))
+                ((get-buffer other))
+                ((file-directory-p other)
+                 (user-error "%s is a directory" other))
+                ((file-exists-p other) (find-file-noselect other))
+                (t (user-error "No buffer or file named %s" other))))
+         (body (org-remove-indentation (org-element-property :value el)))
+         (lang (and (eq type 'src-block) (org-element-property :language el)))
+         (mode (and lang (org-src-get-lang-mode lang)))
+         (copy (generate-new-buffer "*org-block*")))
+    (with-current-buffer copy
+      (insert body)
+      (when (fboundp mode) (funcall mode))
+      (goto-char (point-min)))
+    (ediff-buffers copy other-buf)))
+
+(with-eval-after-load 'org
+  (define-key org-mode-map (kbd "C-c C-v y") #'gptel-org-block-ediff))
+
 (provide 'gptel-jb-extras)
 
 ;; (org-readme-sync)
