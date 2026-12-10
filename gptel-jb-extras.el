@@ -137,6 +137,7 @@
 ;;; History:
 
 ;;; Require
+(require 'org)
 (require 'cl-lib)
 (require 'yasnippet nil t)
 
@@ -657,6 +658,9 @@ no such argument, prompt for a buffer or file instead."
       (goto-char (point-min)))
     (ediff-buffers copy other-buf)))
 
+(with-eval-after-load 'org
+  (define-key org-mode-map (kbd "C-c C-v y") #'gptel-org-block-ediff))
+
 ;;;###autoload
 (defun gptel-org-copy-subtree-as-src-block ()
   "Copy the subtree at point to the kill ring as an Org source block.
@@ -673,8 +677,7 @@ and its headings and keyword lines are comma-escaped."
                       "\n#+END_SRC\n"))
     (message "Copied subtree as an Org source block")))
 
-(with-eval-after-load 'org
-  (define-key org-mode-map (kbd "C-c C-v y") #'gptel-org-block-ediff))
+
 
 (provide 'gptel-jb-extras)
 
