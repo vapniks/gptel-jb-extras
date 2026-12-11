@@ -589,11 +589,13 @@ Only presets whose name matches `gptel-preset-selection-regexp' are offered."
       (when (y-or-n-p (format "Save as %s?" orgfile))
 	(write-file orgfile t)))))
 
-(if (featurep 'yas-ido)
-    (defcustom gptel-prompt-snippets-dir (file-name-concat (yas-ido-root-directory) "org-mode" "gptel")
-      "Directory in which yasnippets for `gptel-mode' are stored."
-      :type 'directory)
-  (yas-ido-make-snippet-command 'gptel-expand-or-edit-snippet gptel-prompt-snippets-dir))
+(when (featurep 'yas-ido)
+  (defcustom gptel-prompt-snippets-dir (file-name-concat (yas-ido-root-directory) "org-mode" "gptel")
+    "Directory in which yasnippets for `gptel-mode' are stored."
+    :type 'directory)
+  (yas-ido-make-snippet-command 'gptel-expand-or-edit-snippet gptel-prompt-snippets-dir)
+  (when (featurep 'look-dired)
+    (yas-ido-make-look-command 'gptel-look-at-snippets gptel-prompt-snippets-dir)))
 
 (defun gptel-org-block-at-point ()
   "Return the source or example block at point, or signal an error."
@@ -784,7 +786,6 @@ This can be useful in yasnippets used with `gptel'."
 	(goto-char (marker-position pom))
 	(org-tree-to-indirect-buffer)))
     (list file pom)))
-
 
 (provide 'gptel-jb-extras)
 
