@@ -743,7 +743,8 @@ the one at point if POM is nil.
 Interactively, use the subtree at point.  With a prefix argument,
 prompt for a subtree in one of the live Org buffers instead.
 Then prompt for FILE in `gptel-org-saved-subtrees-dir', with a file
-name made from the subtree's title as the initial input."
+name made from the subtree's title as the initial input.
+Return a list containing FILE and POM."
   (interactive (progn
 		 (unless (or current-prefix-arg (derived-mode-p 'org-mode))
 		   (user-error "Not in an Org buffer"))
@@ -764,7 +765,26 @@ name made from the subtree's title as the initial input."
     (org-back-to-heading t)
     (write-region (point)
                   (progn (org-end-of-subtree t t) (point))
-                  file nil nil nil t)))
+                  file nil nil nil t))
+  (list file pom))
+
+;;;###autoload
+(defun gptel-org-subtree-to-file-and-indirect-buffer nil
+  "Run `gptel-org-save-subtree-to-file' followed by `org-tree-to-indirect-buffer' on the same subtree.
+The user is prompted for an org-mode buffer and subtree, then a file to save it in, and then
+an indirect buffer containing the subtree is created.
+A list containing the file and subtree marker is returned.
+This can be useful in yasnippets used with `gptel'."
+  (interactive)
+  (cl-destructuring-bind (file pom)
+      (let ((current-prefix-arg t))
+	(call-interactively 'gptel-org-save-subtree-to-file))
+    (with-current-buffer (marker-buffer pom)
+      (save-excursion
+	(goto-char (marker-position pom))
+	(org-tree-to-indirect-buffer)))
+    (list file pom)))
+
 
 (provide 'gptel-jb-extras)
 
